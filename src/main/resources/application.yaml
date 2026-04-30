@@ -1,0 +1,9 @@
+app:
+  config-value: SAMPLE-CONFIG
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: telus-springBoot-application

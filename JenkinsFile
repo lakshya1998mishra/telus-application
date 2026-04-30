@@ -1,0 +1,66 @@
+pipeline {
+    agent any
+
+    environment {
+        BUILD_VERSION = "${env.BUILD_NUMBER}-SNAPSHOT"
+        JAR_PATH      = "target/*.jar"
+    }
+
+    stages {
+
+        stage('Build') {
+            steps {
+                echo "Building version: ${BUILD_VERSION}"
+                sh './mvnw clean compile -Dmaven.test.skip=true'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh './mvnw test'
+            }
+            post {
+                always {
+                    junit 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                // Injects BUILD_VERSION so Spring Boot picks it up via @Value
+                sh './mvnw package -DskipTests -DBUILD_VERSION=${BUILD_VERSION}'
+            }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                archiveArtifacts(
+                    artifacts: 'target/*.jar',
+                    fingerprint: true,
+                    onlyIfSuccessful: true
+                )
+            }
+        }
+
+        //for deployment part: we can create deploy stage where we can specify the repository url where we need to push
+        // for example if we are using nexus, then we can specify nexus url in pom file. and for credentials, we can specify
+        // it in jenkins file,
+
+        //For veracode to include security scanning and to find vulnerabilites. we can follow the steps:
+//             1. Add the Veracode plugin in to jekins
+//             2. add the credentials in jenkins, include api key and its id
+//             3. include the veracode stage in jekins file, mentioning the criticality, credentials
+
+    }
+
+    post {
+        success {
+            echo "Pipeline succeeded — artifact ready: ${JAR_PATH}"
+        }
+        failure {
+            echo "Pipeline failed — check logs above"
+            // Add email/Slack notification here
+        }
+    }
+}
